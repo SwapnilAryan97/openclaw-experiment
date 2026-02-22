@@ -51,7 +51,7 @@ export async function* streamChatCompletion(
     : [];
 
   const requestBody = {
-    model: "deepseek-r1:8b",
+    model: "llama3.1:latest",
     messages: [...systemMessages, ...messages],
     stream: true,
     // Enables reasoning output for thinking models (DeepSeek-R1, QwQ, etc.)
@@ -60,7 +60,6 @@ export async function* streamChatCompletion(
   };
 
   console.log("[OpenClaw] ▶ POST /api/v1/chat/completions", {
-    target: settings.gatewayUrl,
     model: requestBody.model,
     messageCount: requestBody.messages.length,
   });
@@ -85,9 +84,7 @@ export async function* streamChatCompletion(
     return;
   }
 
-  console.log(
-    `[OpenClaw] ← HTTP ${response.status} ${response.statusText}`,
-  );
+  console.log(`[OpenClaw] ← HTTP ${response.status} ${response.statusText}`);
 
   if (!response.ok) {
     clearTimeout(timeoutId);
@@ -147,7 +144,10 @@ export async function* streamChatCompletion(
 
         // Log first 3 raw SSE payloads for debugging field names
         if (sseLineCount <= 3) {
-          console.log(`[OpenClaw] SSE #${sseLineCount}:`, JSON.stringify(parsed));
+          console.log(
+            `[OpenClaw] SSE #${sseLineCount}:`,
+            JSON.stringify(parsed),
+          );
         }
 
         const choices = parsed.choices as Array<{

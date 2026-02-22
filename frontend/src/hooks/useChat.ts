@@ -83,7 +83,6 @@ export function useChat(settings: Settings) {
 
       // ── Helper: record first-token timing (called once) ──────────────
       const connStepId = uid();
-      const proxyTarget = settings.gatewayUrl;
       const historyLen = historyRef.current.length;
 
       const recordFirstToken = (source: "thinking" | "content") => {
@@ -94,7 +93,7 @@ export function useChat(settings: Settings) {
           status: "done",
           content: [
             `Endpoint : POST /api/v1/chat/completions`,
-            `Target   : ${proxyTarget} (via Vite proxy)`,
+            `Target   : http://localhost:8000 (via Vite proxy → backend)`,
             `Model    : deepseek-r1:8b`,
             `History  : ${historyLen} message(s) in context`,
             `Started  : ${new Date().toLocaleTimeString()}`,
@@ -135,7 +134,7 @@ export function useChat(settings: Settings) {
           label: "Request",
           content: [
             `Endpoint : POST /api/v1/chat/completions`,
-            `Target   : ${proxyTarget} (via Vite proxy)`,
+            `Target   : http://localhost:8000 (via Vite proxy → backend)`,
             `Model    : deepseek-r1:8b`,
             `History  : ${historyLen} message(s) in context`,
             `Started  : ${new Date().toLocaleTimeString()}`,
@@ -147,7 +146,10 @@ export function useChat(settings: Settings) {
 
       console.log("[useChat] ========== SENDING REQUEST ==========");
       console.log("[useChat] Messages:", historyRef.current.length);
-      console.log("[useChat] System prompt:", settings.systemPrompt?.slice(0, 100));
+      console.log(
+        "[useChat] System prompt:",
+        settings.systemPrompt?.slice(0, 100),
+      );
       console.log("[useChat] ==========================================");
 
       // ── Stream SSE events ────────────────────────────────────────────
@@ -284,7 +286,8 @@ export function useChat(settings: Settings) {
               }
             } else {
               // Thinking came via delta — rawContent is already clean
-              finalDisplayContent = parseThinking(rawContent).displayContent || rawContent;
+              finalDisplayContent =
+                parseThinking(rawContent).displayContent || rawContent;
             }
 
             const thinkingSource = thinkingAcc
@@ -378,7 +381,11 @@ export function useChat(settings: Settings) {
             const errMsg = event.error ?? "Unknown error";
             const elapsedMs = Date.now() - requestStart;
 
-            console.error("[useChat] Stream error:", errMsg, `after ${elapsedMs}ms`);
+            console.error(
+              "[useChat] Stream error:",
+              errMsg,
+              `after ${elapsedMs}ms`,
+            );
 
             if (thinkStepId) updateStep(thinkStepId, { status: "error" });
             updateStep(connStepId, { status: "error" });
