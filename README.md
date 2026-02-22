@@ -40,7 +40,7 @@ This application provides a real-time chat interface that:
 ┌─────────────────────────────────────────────────────────────┐
 │ OpenClaw Gateway (default: http://localhost:11434)          │
 │ - Receives chat messages (with optional system prompt)      │
-│ - Dispatches to Ollama LLM (deepseek-r1:8b)               │
+│ - Dispatches to Ollama LLM (llama3.1)               │
 │ - Handles agent tool invocation if needed                   │
 │ - Returns streaming SSE response                            │
 └─────────────────────────────────────────────────────────────┘
@@ -81,7 +81,7 @@ const response = await fetch("/api/v1/chat/completions", {
     "x-openclaw-agent-id": settings.agentId, // If set
   },
   body: JSON.stringify({
-    model: "deepseek-r1:8b",
+    model: "llama3.1",
     messages: [
       { role: "system", content: settings.systemPrompt }, // Optional
       ...historyRef.current, // All previous messages
@@ -409,9 +409,9 @@ Instead:
 ### Prerequisites
 
 - Node.js + npm
-- Ollama running locally with `deepseek-r1:8b` model
+- Ollama running locally with `llama3.1` model
   ```bash
-  ollama pull deepseek-r1:8b
+  ollama pull llama3.1
   ollama serve  # Runs on http://localhost:11434
   ```
 - OpenClaw gateway (or any OpenAI-compatible endpoint)

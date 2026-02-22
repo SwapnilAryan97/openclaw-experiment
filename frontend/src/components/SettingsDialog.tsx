@@ -173,9 +173,9 @@ export function SettingsDialog({
               fontSize: "0.8rem",
             }}
           >
-            Using <strong>deepseek-r1:8b</strong> via Ollama. Configure the
-            model in your OpenClaw gateway config — the chat interface will use
-            whatever model the gateway routes to.
+            Using <strong>llama3.1</strong> via Ollama. Configure the model in
+            your OpenClaw gateway config — the chat interface will use whatever
+            model the gateway routes to.
           </Alert>
         </Box>
 

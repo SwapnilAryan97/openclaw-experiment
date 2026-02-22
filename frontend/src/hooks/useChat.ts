@@ -94,7 +94,7 @@ export function useChat(settings: Settings) {
           content: [
             `Endpoint : POST /api/v1/chat/completions`,
             `Target   : http://localhost:8000 (via Vite proxy → backend)`,
-            `Model    : deepseek-r1:8b`,
+            `Model    : llama3.1`,
             `History  : ${historyLen} message(s) in context`,
             `Started  : ${new Date().toLocaleTimeString()}`,
             ``,
@@ -135,7 +135,7 @@ export function useChat(settings: Settings) {
           content: [
             `Endpoint : POST /api/v1/chat/completions`,
             `Target   : http://localhost:8000 (via Vite proxy → backend)`,
-            `Model    : deepseek-r1:8b`,
+            `Model    : llama3.1`,
             `History  : ${historyLen} message(s) in context`,
             `Started  : ${new Date().toLocaleTimeString()}`,
           ].join("\n"),

@@ -31,6 +31,20 @@ chatRouter.post("/chat/completions", async (req: Request, res: Response) => {
   try {
     let conversationMessages: LLMMessage[] = [...messages];
 
+    // ── Inject current date into system context so LLM knows what "today" is ────
+    const todayET = new Date().toLocaleDateString("en-US", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    const dateContextMessage: LLMMessage = {
+      role: "user",
+      content: `[SYSTEM INFO] Today's date is ${todayET} (ET). Use this for all queries about current prices, news, and time-sensitive information.`,
+    };
+    // Insert at the beginning to ensure it's seen before any tool decisions
+    conversationMessages.unshift(dateContextMessage);
+
     // ── Step 1: Non-streaming call to detect tool requests ─────────────
     log.chat.divider();
     log.chat.info(
@@ -48,24 +62,33 @@ chatRouter.post("/chat/completions", async (req: Request, res: Response) => {
       return;
     }
 
-    // ── Step 2: Agentic tool loop ───────────────────────────────────────
-    if (
-      firstChoice.finish_reason === "tool_calls" &&
-      firstChoice.message.tool_calls?.length
+    // ── Step 2: Multi-round agentic tool loop ─────────────────────────
+    // The LLM can chain tool calls across rounds, e.g.:
+    //   Round 1: get_current_time → learn today's date
+    //   Round 2: web_search with date-aware query → fresh price data
+    const MAX_TOOL_ROUNDS = 5;
+    let currentResponse = firstResponse;
+    let round = 1;
+
+    while (
+      currentResponse.choices[0]?.finish_reason === "tool_calls" &&
+      currentResponse.choices[0]?.message.tool_calls?.length &&
+      round <= MAX_TOOL_ROUNDS
     ) {
-      const toolNames = firstChoice.message.tool_calls
-        .map((tc) => tc.function.name)
+      const currentChoice = currentResponse.choices[0];
+      const toolNames = currentChoice.message
+        .tool_calls!.map((tc) => tc.function.name)
         .join(", ");
       log.chat.info(
-        `② Executing tools: ${toolNames} (${firstChoice.message.tool_calls.length} total)`,
+        `② [Round ${round}/${MAX_TOOL_ROUNDS}] Executing tools: ${toolNames} (${currentChoice.message.tool_calls!.length} total)`,
       );
 
       // Add the assistant's tool-call message to history
-      conversationMessages.push(firstChoice.message);
+      conversationMessages.push(currentChoice.message);
 
-      // Execute all tool calls (in parallel — safe since tools are independent)
+      // Execute all tool calls in this round (in parallel — safe since tools are independent)
       const toolResults = await Promise.all(
-        firstChoice.message.tool_calls.map((tc) =>
+        currentChoice.message.tool_calls!.map((tc) =>
           executeTool({
             id: tc.id,
             name: tc.function.name,
@@ -84,11 +107,26 @@ chatRouter.post("/chat/completions", async (req: Request, res: Response) => {
       }
 
       log.chat.success(
-        `${toolResults.length} tool(s) executed, context now ${conversationMessages.length} messages`,
+        `[Round ${round}] ${toolResults.length} tool(s) executed, context now ${conversationMessages.length} messages`,
       );
-    } else {
+
+      // Ask the LLM what to do next — it may issue more tool calls or produce a final answer
+      round++;
+      if (round <= MAX_TOOL_ROUNDS) {
+        log.chat.info(
+          `② [Round ${round}/${MAX_TOOL_ROUNDS}] Re-querying LLM for next action`,
+        );
+        currentResponse = await callNonStreaming(
+          conversationMessages,
+          tools,
+          authHeaders,
+        );
+      }
+    }
+
+    if (round === 1) {
       log.chat.success(
-        `No tools needed (finish_reason: ${firstChoice.finish_reason})`,
+        `No tools needed (finish_reason: ${currentResponse.choices[0]?.finish_reason})`,
       );
     }
 

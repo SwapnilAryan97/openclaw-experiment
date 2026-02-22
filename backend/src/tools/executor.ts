@@ -85,7 +85,17 @@ export async function executeTool(toolCall: ToolCall): Promise<ToolResult> {
   switch (toolCall.name) {
     case "web_search": {
       log.executor.info(`🔍 web_search`);
-      const query = String(args.query ?? "");
+      const rawQuery = String(args.query ?? "");
+      // Always append today's date to ensure fresh results for price/news queries.
+      // This overrides any old dates the LLM might have generated from training data.
+      const todayET = new Date().toLocaleDateString("en-US", {
+        timeZone: "America/New_York",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+      const query = `${rawQuery} ${todayET}`;
+      log.executor.info(`📅 Using today's date: "${query}"`);
       const result = await executeWebSearch(query);
       return { tool_call_id: toolCall.id, content: result };
     }

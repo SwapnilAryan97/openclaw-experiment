@@ -16,7 +16,7 @@ The request to Ollama's OpenAI-compatible endpoint includes `think: true`:
 
 ```json
 {
-  "model": "deepseek-r1:8b",
+  "model": "llama3.1",
   "messages": [...],
   "stream": true,
   "think": true
@@ -38,6 +38,7 @@ data: {"choices":[{"delta":{"role":"assistant","content":" 42."}}]}
 ```
 
 **Key observations:**
+
 - Reasoning chunks arrive **first**, before any content
 - During reasoning, `content` is an empty string `""`
 - Once reasoning is done, `content` starts flowing and `reasoning` becomes empty/absent
@@ -47,13 +48,14 @@ data: {"choices":[{"delta":{"role":"assistant","content":" 42."}}]}
 
 The field name for reasoning content varies. We check all three in priority order:
 
-| Field Name          | Provider                  | Status      |
-|---------------------|---------------------------|-------------|
-| `delta.reasoning`   | Ollama 0.14+ (confirmed)  | **Primary** |
-| `delta.reasoning_content` | OpenAI, some proxies | Fallback    |
-| `delta.thinking`    | Earlier Ollama, other LLM servers | Fallback |
+| Field Name                | Provider                          | Status      |
+| ------------------------- | --------------------------------- | ----------- |
+| `delta.reasoning`         | Ollama 0.14+ (confirmed)          | **Primary** |
+| `delta.reasoning_content` | OpenAI, some proxies              | Fallback    |
+| `delta.thinking`          | Earlier Ollama, other LLM servers | Fallback    |
 
 **Detection code** (`openclawService.ts`):
+
 ```ts
 const thinkingChunk =
   delta?.reasoning ?? delta?.reasoning_content ?? delta?.thinking;
@@ -68,6 +70,7 @@ data: {"choices":[{"delta":{"content":"<think>Let me consider...</think>The answ
 ```
 
 The `parseThinking()` function handles this by stripping `<think>...</think>` tags from content and extracting the reasoning text. This runs:
+
 - **During streaming:** Every content chunk is parsed to keep the chat bubble clean
 - **At completion:** A final pass catches any remaining markers
 
@@ -76,7 +79,7 @@ The `parseThinking()` function handles this by stripping `<think>...</think>` ta
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    Ollama Server                         │
-│  model: deepseek-r1:8b, think: true                     │
+│  model: llama3.1, think: true                     │
 └────────────────────┬────────────────────────────────────┘
                      │ SSE stream
                      ▼
@@ -137,6 +140,7 @@ At stream end, the thinking source is logged:
 ```
 
 Possible `source` values:
+
 - `"delta.reasoning"` — thinking arrived via the dedicated SSE field (ideal)
 - `"content (<think> tags)"` — thinking was embedded in content and parsed out
 - `"none"` — no thinking detected (model may not support it, or `think: true` was ignored)
@@ -148,7 +152,7 @@ Test Ollama's raw response directly:
 ```bash
 curl -s http://localhost:11434/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-r1:8b","messages":[{"role":"user","content":"What is 2+2?"}],"stream":true,"think":true}' \
+  -d '{"model":"llama3.1","messages":[{"role":"user","content":"What is 2+2?"}],"stream":true,"think":true}' \
   | head -5
 ```
 
@@ -158,19 +162,19 @@ Check the field name in the JSON output (`reasoning`, `reasoning_content`, or `t
 
 Any model that supports chain-of-thought reasoning via Ollama:
 
-| Model | Thinking Support | Notes |
-|-------|-----------------|-------|
-| `deepseek-r1:8b` | Yes | Primary model used in this project |
-| `deepseek-r1:14b/32b/70b` | Yes | Larger variants |
-| `qwq` | Yes | Alibaba's reasoning model |
-| Other reasoning models | Varies | Check Ollama docs for `think` parameter support |
+| Model                     | Thinking Support | Notes                                           |
+| ------------------------- | ---------------- | ----------------------------------------------- |
+| `llama3.1`                | Yes              | Primary model used in this project              |
+| `deepseek-r1:14b/32b/70b` | Yes              | Larger variants                                 |
+| `qwq`                     | Yes              | Alibaba's reasoning model                       |
+| Other reasoning models    | Varies           | Check Ollama docs for `think` parameter support |
 
 ## Version Compatibility
 
-| Ollama Version | `think` param | Field Name | Status |
-|---------------|---------------|------------|--------|
-| < 0.5.0 | Not supported | N/A | Thinking not available via API |
-| 0.5.0 – 0.13.x | Supported (native API) | `thinking` or `reasoning_content` | May vary |
-| 0.14.0+ | Supported (OpenAI-compat) | `reasoning` | Confirmed working |
+| Ollama Version | `think` param             | Field Name                        | Status                         |
+| -------------- | ------------------------- | --------------------------------- | ------------------------------ |
+| < 0.5.0        | Not supported             | N/A                               | Thinking not available via API |
+| 0.5.0 – 0.13.x | Supported (native API)    | `thinking` or `reasoning_content` | May vary                       |
+| 0.14.0+        | Supported (OpenAI-compat) | `reasoning`                       | Confirmed working              |
 
 Check your version: `ollama --version`
